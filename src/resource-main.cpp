@@ -6,6 +6,8 @@
 #include <climits>
 #include <algorithm>
 #include <unordered_map>
+#include <chrono>
+#include <iomanip>
 using namespace std;
  
 class Disaster {
@@ -202,6 +204,12 @@ class Allocation {
         int amount[4];
 };
 
+class Candidate {
+    public:
+        double score;
+        int route;
+};
+
 class GreedyAllocator {
     private:
         const DataBuilder& data;
@@ -258,27 +266,32 @@ class GreedyAllocator {
                 routeDisaster.push_back(disasterIndex.count(routes[r].to) ? disasterIndex[routes[r].to] : -1);
             }
 
-            while (true) {
-                int best = -1;
-                double bestScore = -1;
-                int out[4];
-
-                for (size_t r = 0; r < routes.size(); r++) {
-                    int d = routeDepot[r], e = routeDisaster[r];
-                    if (d < 0 || e < 0) continue;
-                    if (routes[r].travelTime / 60 > disasters[e].deadline) continue;
-                    if (computeShipment(d, e, capacityLeft[r], out) <= 0) continue;
-
-                    double score = urgency(disasters[e]) / (routes[r].travelTime + 1.0);
-                    if (score > bestScore) {
-                        bestScore = score;
-                        best = (int)r;
-                    }
-                }
-                if (best < 0) break;
-
-                int d = routeDepot[best], e = routeDisaster[best];
-                int total = computeShipment(d, e, capacityLeft[best], out);
+            vector<Candidate> candidates;
+            for (size_t r = 0; r < routes.size(); r++) {
+                int d = routeDepot[r], e = routeDisaster[r];
+                if (d < 0 || e < 0) continue;
+                if (routes[r].travelTime / 60 > disasters[e].deadline) continue;
+ 
+                double score = urgency(disasters[e]) / (routes[r].travelTime + 1.0);
+                if (score != score) continue;
+                Candidate c;
+                c.score = score;
+                c.route = (int)r;
+                candidates.push_back(c);
+            }
+ 
+            sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
+                if (a.score != b.score) return a.score > b.score;
+                return a.route < b.route;
+            });
+ 
+            int out[4];
+            for (size_t i = 0; i < candidates.size(); i++) {
+                int r = candidates[i].route;
+                int d = routeDepot[r], e = routeDisaster[r];
+                int total = computeShipment(d, e, capacityLeft[r], out);
+                if (total <= 0) continue;
+ 
                 Allocation a;
                 a.depotId = depots[d].id;
                 a.disasterId = disasters[e].id;
@@ -287,7 +300,7 @@ class GreedyAllocator {
                     stock[d][k] -= out[k];
                     demand[e][k] -= out[k];
                 }
-                capacityLeft[best] -= total;
+                capacityLeft[r] -= total;
                 result.push_back(a);
             }
         }
@@ -298,9 +311,13 @@ class GreedyAllocator {
             const vector<Disaster>& disasters = data.getDisasters();
  
             cout << "Shipments (" << result.size() << "):" << endl;
+            long long shippedTotal = 0;
             for (size_t i = 0; i < result.size(); i++) {
                 cout << "  " << result[i].depotId << " -> " << result[i].disasterId << ":";
-                for (int k = 0; k < 4; k++) cout << " " << RESOURCES_N[k] << " - " << result[i].amount[k] << ";";
+                for (int k = 0; k < 4; k++) {
+                    cout << " " << RESOURCES_N[k] << " - " << result[i].amount[k] << ";";
+                    shippedTotal += result[i].amount[k];
+                }
                 cout << endl;
             }
 
@@ -320,7 +337,8 @@ class GreedyAllocator {
                     unmetTotal += unmet;
                 }
             }
-            cout << "Total unmet units: " << unmetTotal << endl;
+            double acc = 100.0 * unmetTotal / ((shippedTotal + unmetTotal) == 0 ? 1 : shippedTotal + unmetTotal);
+            cout << "Total unmet units: " << unmetTotal << " | " << fixed << setprecision(2) << acc << "\% unmet of the total demand" << endl;
         }
 };
 
@@ -598,7 +616,11 @@ void FlowAllocator::printResults() const {
 void baseTests(DataBuilder& data, int i) {
     GreedyAllocator greedy(data);
     FlowAllocator flow(data);
-    vector<string> cases = {"normal", "scarcity", "conflict"};
+    vector<string> cases = {"normal", "scarcity", "conflict", "empty"};
+    auto start = chrono::steady_clock::now();
+    auto end = chrono::steady_clock::now();
+    auto duration = chrono::duration_cast<chrono::microseconds>(end - start);
+    auto durationg = chrono::duration_cast<chrono::microseconds>(end - start);
     switch (i)
     {
     case 0:
@@ -608,12 +630,20 @@ void baseTests(DataBuilder& data, int i) {
         data.printAll();
 
         cout << endl << "== Greedy allocation ==" << endl;
+        start = chrono::steady_clock::now();
         greedy.run();
         greedy.printResults();
+        end = chrono::steady_clock::now();
+        duration = chrono::duration_cast<chrono::microseconds>(end - start);
+        cout << "Elapsed: " << duration.count() << " microseconds" << endl;
 
         cout << endl << "== Graph flow allocation ==" << endl;
+        start = chrono::steady_clock::now();
         flow.run(true);      // true = print augmenting paths
         flow.printResults();
+        end = chrono::steady_clock::now();
+        duration = chrono::duration_cast<chrono::microseconds>(end - start);
+        cout << "Elapsed: " << duration.count() << " microseconds" << endl;
 
         data.clearAll(); cout << "Data cleared" << endl;
         break;
@@ -626,15 +656,50 @@ void baseTests(DataBuilder& data, int i) {
             data.loadAll("../tests/" + c + "/", c);
 
             cout << "-- Greedy --" << endl;
+            start = chrono::steady_clock::now();
             greedy.run();
             greedy.printResults();
+            end = chrono::steady_clock::now();
+            duration = chrono::duration_cast<chrono::microseconds>(end - start);
+            cout << "Elapsed: " << duration.count() << " microseconds" << endl;
 
             cout << "-- Graph flow --" << endl;
+
+            start = chrono::steady_clock::now();
             flow.run();
             flow.printResults();
+            end = chrono::steady_clock::now();
+            duration = chrono::duration_cast<chrono::microseconds>(end - start);
+            cout << "Elapsed: " << duration.count() << " microseconds" << endl;
 
             data.clearAll();
         }
+        break;
+    case 2:
+        // Test 1.2
+        cout << "Test cases for greedy vs graph flow allocation: large input";
+        cout << endl;
+        cout << "== Test case: large ==" << endl;
+        data.loadAll("../tests/large/", "large");
+        cout << "-- Greedy --" << endl;
+        start = chrono::steady_clock::now();
+        greedy.run();
+        greedy.printResults();
+        end = chrono::steady_clock::now();
+        duration = chrono::duration_cast<chrono::microseconds>(end - start);
+        data.clearAll();
+
+        data.loadAll("../tests/large/", "large");
+        cout << "-- Graph flow --" << endl;
+        start = chrono::steady_clock::now();
+        flow.run();
+        flow.printResults();
+        end = chrono::steady_clock::now();
+        durationg = chrono::duration_cast<chrono::microseconds>(end - start);
+        cout << "Elapsed (Greedy): " << duration.count()/1000 << " milliseconds" << endl;
+        cout << "Elapsed (Graph): " << durationg.count()/1000 << " milliseconds" << endl;
+
+        data.clearAll();
         break;
     default:
         cout << "Invalid selection." << endl;
@@ -681,6 +746,7 @@ void baseTests(DataBuilder& data, int i) {
 
 int main() {
     DataBuilder data;
+    data.clearAll();
     int nTest;
     cout << "Test type (0: Base data load; 1: Test cases): ";
     cin >> nTest;
