@@ -1,4 +1,11 @@
 id,name,food,water,medical,shelter
-D1,Central Warehouse,400,600,100,50
-D2,North Depot,250,300,80,40
-D3,Port Storage,300,400,60,30
+D1,Depot 1,637,1279,160,98
+D2,Depot 2,689,1384,174,106
+D3,Depot 3,266,535,67,41
+D4,Depot 4,741,1487,186,114
+D5,Depot 5,615,1235,155,95
+D6,Depot 6,726,1457,183,112
+D7,Depot 7,366,735,92,56
+D8,Depot 8,415,833,104,64
+D9,Depot 9,427,857,107,66
+D10,Depot 10,783,1572,197,121

@@ -1,3 +1,31 @@
 id,type,location,severity,population,food,water,medical,shelter,deadline
-E1,Earthquake,Hillview,10,3000,100,100,0,0,24
-E2,Flood,Riverside,5,500,100,100,0,0,3
+E1,Earthquake,Zone 1,9,3206,605,1245,146,79,6
+E2,Earthquake,Zone 2,9,2208,501,807,130,60,6
+E3,Wildfire,Zone 3,10,2544,511,891,121,90,6
+E4,Wildfire,Zone 4,4,752,169,317,44,27,3
+E5,Flood,Zone 5,4,581,126,191,32,17,3
+E6,Earthquake,Zone 6,4,685,145,251,28,24,3
+E7,Wildfire,Zone 7,10,3321,787,1396,168,97,6
+E8,Earthquake,Zone 8,9,3564,599,1312,210,94,6
+E9,Tornado,Zone 9,9,2534,566,811,129,91,6
+E10,Wildfire,Zone 10,5,442,94,204,22,12,3
+E11,Flood,Zone 11,4,426,101,184,20,10,3
+E12,Earthquake,Zone 12,6,555,118,185,25,16,3
+E13,Tornado,Zone 13,9,2950,662,973,130,73,6
+E14,Flood,Zone 14,10,3240,612,1210,191,79,6
+E15,Tornado,Zone 15,10,3528,825,1297,192,110,6
+E16,Landslide,Zone 16,6,712,168,235,40,18,3
+E17,Landslide,Zone 17,5,666,157,254,30,19,3
+E18,Earthquake,Zone 18,4,552,129,193,31,18,3
+E19,Hurricane,Zone 19,9,2012,425,872,95,49,6
+E20,Flood,Zone 20,9,2696,441,1294,110,88,6
+E21,Hurricane,Zone 21,9,3871,872,1746,187,110,6
+E22,Earthquake,Zone 22,5,617,103,201,31,18,3
+E23,Earthquake,Zone 23,4,508,114,217,22,15,3
+E24,Earthquake,Zone 24,4,634,122,230,38,20,3
+E25,Flood,Zone 25,10,3329,615,1198,159,95,6
+E26,Tornado,Zone 26,10,3031,528,972,181,90,6
+E27,Hurricane,Zone 27,10,2915,661,1311,140,72,6
+E28,Earthquake,Zone 28,5,483,91,217,24,15,3
+E29,Landslide,Zone 29,6,320,55,150,15,10,3
+E30,Flood,Zone 30,4,340,75,157,18,11,3
