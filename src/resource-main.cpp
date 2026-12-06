@@ -6,6 +6,7 @@
 #include "graph.h"
 #include <chrono>
 #include <iomanip>
+#include <limits>
 using namespace std;
  
 
@@ -21,8 +22,8 @@ void baseTests(DataBuilder& data, int i) {
     auto duration = chrono::duration_cast<chrono::microseconds>(end - start);
     switch (i)
     {
-    case 0:
-        // Test 0
+    case 1:
+        // Test 1
         cout << "Base data load and allocation test:" << endl;
         data.loadAll("../data/test0/", "sample0");
         data.printAll();
@@ -30,22 +31,22 @@ void baseTests(DataBuilder& data, int i) {
         cout << endl << "== Greedy allocation ==" << endl;
         start = chrono::steady_clock::now();
         greedy.run();
-        greedy.printResults();
         end = chrono::steady_clock::now();
+        greedy.printResults();
         duration = chrono::duration_cast<chrono::microseconds>(end - start);
         cout << "Elapsed: " << (double)duration.count()/1000.0 << " ms" << endl;
 
         cout << endl << "== Graph flow allocation ==" << endl;
         start = chrono::steady_clock::now();
         flow.run(true);      // true = print augmenting paths
-        flow.printResults();
         end = chrono::steady_clock::now();
+        flow.printResults();
         duration = chrono::duration_cast<chrono::microseconds>(end - start);
         cout << "Elapsed: " << (double)duration.count()/1000.0 << " ms" << endl;
 
         data.clearAll(); cout << "Data cleared" << endl;
         break;
-    case 1:
+    case 2:
         // Test 1.1
         cout << "Test cases for greedy vs graph flow allocation: small inputs";
         for (string c : cases_small) {
@@ -56,8 +57,8 @@ void baseTests(DataBuilder& data, int i) {
             cout << "-- Greedy --" << endl;
             start = chrono::steady_clock::now();
             greedy.run();
-            greedy.printResults();
             end = chrono::steady_clock::now();
+            greedy.printResults();
             duration = chrono::duration_cast<chrono::microseconds>(end - start);
             cout << "Elapsed: " << (double)duration.count()/1000.0 << " ms" << endl;
 
@@ -65,15 +66,15 @@ void baseTests(DataBuilder& data, int i) {
 
             start = chrono::steady_clock::now();
             flow.run();
-            flow.printResults();
             end = chrono::steady_clock::now();
+            flow.printResults();
             duration = chrono::duration_cast<chrono::microseconds>(end - start);
             cout << "Elapsed: " << (double)duration.count()/1000.0 << " ms" << endl;
 
             data.clearAll();
         }
         break;
-    case 2:
+    case 3:
         // Test 1.2
         cout << "Test cases for greedy vs graph flow allocation: large inputs";
         for (string c : cases_large) {
@@ -84,8 +85,8 @@ void baseTests(DataBuilder& data, int i) {
             cout << "-- Greedy --" << endl;
             start = chrono::steady_clock::now();
             greedy.run();
-            //greedy.printResults();
             end = chrono::steady_clock::now();
+            //greedy.printResults();
             duration = chrono::duration_cast<chrono::microseconds>(end - start);
             cout << "Elapsed: " << (double)duration.count()/1000.0 << " ms" << endl;
 
@@ -93,22 +94,22 @@ void baseTests(DataBuilder& data, int i) {
 
             start = chrono::steady_clock::now();
             flow.run();
-            //flow.printResults();
             end = chrono::steady_clock::now();
+            //flow.printResults();
             duration = chrono::duration_cast<chrono::microseconds>(end - start);
             cout << "Elapsed: " << (double)duration.count()/1000.0 << " ms" << endl;
 
             data.clearAll();
         }
         break;
-    case 3:
-        // Test 3
+    case 4:
+        // Test 2
         cout << "Repetition of test cases - Average execution times" << endl;
         for (string c : cases_large) {
             cout << "Current test: " << c << flush;
             data.loadAll("../tests/" + c + "/", c);
             accumulated_times = 0.0;
-            for (int i = 0; i < repetitions; i++) {
+            for (int r = 0; r < repetitions; r++) {
                 start = chrono::steady_clock::now();
                 greedy.run();
                 end = chrono::steady_clock::now();
@@ -117,7 +118,7 @@ void baseTests(DataBuilder& data, int i) {
             }
             greedy_times[c] = accumulated_times/(double)repetitions;
             accumulated_times = 0.0;
-            for (int i = 0; i < repetitions; i++) {
+            for (int r = 0; r < repetitions; r++) {
                 start = chrono::steady_clock::now();
                 flow.run();
                 end = chrono::steady_clock::now();
@@ -144,13 +145,33 @@ void baseTests(DataBuilder& data, int i) {
     }
 };
 
+//main menu
 int main() {
     DataBuilder data;
     data.clearAll();
     int nTest;
-    cout << "Test type (0: Base data load; 1: Small test cases; 2: Large test cases; 3: Time averages): ";
-    cin >> nTest;
 
-    baseTests(data, nTest);
+    while(true){
+        cout << "--------- Emergency Resource Allocation----------- "<<endl;
+        cout<< "1. Sample data"<<endl;
+        cout<<"2. Small test cases"<<endl;
+        cout<<"3. Large test cases"<<endl;
+        cout<<"4. Average Execution times (repeated runs)"<<endl;
+        cout << "0 to exit"<<endl;
+        cout << "Choose a test: ";
+
+        //When letters or any other input is entered
+        if(!(cin>>nTest)){
+            if(cin.eof()) break;
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "Sorry, Please enter a number!"<<endl;
+            continue;
+        }
+        if(nTest==0) break;
+
+        baseTests(data, nTest);
+    }
+    cout<<"Thank you. Goodbye!"<<endl;   
     return 0;
 }
