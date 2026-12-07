@@ -1,6 +1,8 @@
 #include <iostream>
 #include <vector>
 #include <string>
+#include <sstream>
+#include <cctype>
 #include "data.h"
 #include "greedy.h"
 #include "graph.h"
@@ -145,33 +147,164 @@ void baseTests(DataBuilder& data, int i) {
     }
 };
 
-//main menu
+// ---------- command helpers ----------
+
+string toLower(string s) {
+    for (char& ch : s) ch = (char)tolower((unsigned char)ch);
+    return s;
+}
+
+bool hasData(const DataBuilder& data) {
+    return !data.getDepots().empty() || !data.getDisasters().empty() || !data.getRoutes().empty();
+}
+
+void printHelp() {
+    cout << "Commands:" << endl;
+    cout << "load <folder> <tag>   load disasters_<tag>.csv, supplies_<tag>.csv, routes_<tag>.csv" << endl;
+    cout << "Usage: load ../tests/<name>   e.g. load ../tests/conflict" << endl;
+    cout << "sample - load the sample data" << endl;
+    cout << "show  - print the loaded data" << endl;
+    cout << "greedy - run greedy allocation" << endl;
+    cout << "graph [paths] - run graph flow allocation (paths = show augmenting paths)" << endl;
+    cout << "compare - run both allocations" << endl;
+    cout << "tests small|large - run the small or large test cases" << endl;
+    cout << "times - average execution times over repeated runs" << endl;
+    cout << "clear - clear the loaded data" << endl;
+    cout << "help  - show this list" << endl;
+    cout << "quit  - exit the program" << endl;
+}
+
+// Replaces any loaded data with the files from dir. Leaves nothing half-loaded on failure.
+void loadData(DataBuilder& data, string dir, const string& tag, string& loadedName) {
+    if (dir.back() != '/' && dir.back() != '\\') dir += '/';
+    data.clearAll();
+    if (!data.loadAll(dir, tag)) {
+        data.clearAll();
+        loadedName = "";
+        cout << "Could not load '" << tag << "' from " << dir << endl;
+        return;
+    }
+    loadedName = tag;
+    cout << "Loaded '" << tag << "': " << data.getDepots().size() << " depots, "
+         << data.getDisasters().size() << " disasters, "
+         << data.getRoutes().size() << " routes." << endl;
+}
+
+void run_greedy(const DataBuilder& data) {
+    GreedyAllocator greedy(data);
+    cout << "== Greedy allocation ==" << endl;
+    auto start = chrono::steady_clock::now();
+    greedy.run();
+    auto end = chrono::steady_clock::now();
+    greedy.printResults();
+    auto duration = chrono::duration_cast<chrono::microseconds>(end - start);
+    cout << "Elapsed: " << (double)duration.count()/1000.0 << " ms" << endl;
+}
+
+void run_graph_flow(const DataBuilder& data, bool showPaths) {
+    FlowAllocator flow(data);
+    cout << "== Graph flow allocation ==" << endl;
+    auto start = chrono::steady_clock::now();
+    flow.run(showPaths);
+    auto end = chrono::steady_clock::now();
+    flow.printResults();
+    auto duration = chrono::duration_cast<chrono::microseconds>(end - start);
+    cout << "Elapsed: " << (double)duration.count()/1000.0 << " ms" << endl;
+}
+
+// ---------- main: command loop ----------
+
 int main() {
     DataBuilder data;
     data.clearAll();
-    int nTest;
+    string loadedName = "";
 
-    while(true){
-        cout << "--------- Emergency Resource Allocation----------- "<<endl;
-        cout<< "1. Sample data"<<endl;
-        cout<<"2. Small test cases"<<endl;
-        cout<<"3. Large test cases"<<endl;
-        cout<<"4. Average Execution times (repeated runs)"<<endl;
-        cout << "0 to exit"<<endl;
-        cout << "Choose a test: ";
+    cout << "--------- Emergency Resource Allocation -----------" << endl;
+    cout << "Type 'help' to see the commands." << endl;
 
-        //When letters or any other input is entered
-        if(!(cin>>nTest)){
-            if(cin.eof()) break;
-            cin.clear();
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
-            cout << "Sorry, Please enter a number!"<<endl;
-            continue;
+    string line;
+    while (true) {
+        cout << endl << (loadedName.empty() ? "" : "[" + loadedName + "] ") << "> ";
+        if (!getline(cin, line)) break;           // input ended
+
+        istringstream in(line);
+        string cmd;
+        if (!(in >> cmd)) continue;               // empty line
+        cmd = toLower(cmd);
+
+        vector<string> args;
+        string word;
+        while (in >> word) args.push_back(word);
+
+        if (cmd == "quit" || cmd == "exit") {
+            break;
         }
-        if(nTest==0) break;
-
-        baseTests(data, nTest);
+        else if (cmd == "help") {
+            printHelp();
+        }
+        else if (cmd == "load") {
+            if (args.empty()) {
+                cout << "Usage: load ../tests/<name>   e.g. load ../tests/conflict" << endl;
+            } else {
+                string dir = args[0];
+                string tag;
+                if (args.size() >= 2) {
+                    tag = args[1];
+                } else {
+                    // no tag given: use the folder's name, e.g. ../tests/conflict -> conflict
+                    string trimmed = dir;
+                    while (!trimmed.empty() && (trimmed.back() == '/' || trimmed.back() == '\\'))
+                        trimmed.pop_back();
+                    size_t slash = trimmed.find_last_of("/\\");
+                    tag = (slash == string::npos) ? trimmed : trimmed.substr(slash + 1);
+                }
+                loadData(data, dir, tag, loadedName);
+            }
+        }
+        else if (cmd == "sample") {
+            loadData(data, "../data/test0/", "sample0", loadedName);
+        }
+        else if (cmd == "clear") {
+            data.clearAll();
+            loadedName = "";
+            cout << "Data cleared." << endl;
+        }
+        else if (cmd == "show" || cmd == "greedy" || cmd == "graph" || cmd == "compare") {
+            if (!hasData(data)) {
+                cout << "No data loaded. Use 'load' or 'sample' first." << endl;
+            }
+            else if (cmd == "show") {
+                data.printAll();
+            }
+            else if (cmd == "greedy") {
+                run_greedy(data);
+            }
+            else if (cmd == "graph") {
+                bool showPaths = !args.empty() && toLower(args[0]) == "paths";
+                run_graph_flow(data, showPaths);
+            }
+            else {
+                run_greedy(data);
+                cout << endl;
+                run_graph_flow(data, false);
+            }
+        }
+        else if (cmd == "tests") {
+            string which = args.empty() ? "" : toLower(args[0]);
+            DataBuilder testData;                 // separate data, so loaded data is kept
+            if (which == "small") baseTests(testData, 2);
+            else if (which == "large") baseTests(testData, 3);
+            else cout << "Usage: tests small|large" << endl;
+        }
+        else if (cmd == "times") {
+            DataBuilder testData;
+            baseTests(testData, 4);
+        }
+        else {
+            cout << "Unknown command '" << cmd << "'. Type 'help' to see the commands." << endl;
+        }
     }
-    cout<<"Thank you. Goodbye!"<<endl;   
+
+    cout << "Thank you. Goodbye!" << endl;
     return 0;
 }
